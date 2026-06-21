@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+.env
+.DS_Store
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+test.db
+*.db
+backend/test.db
+
+# 动态生成的存储对象、审计导出、临时文件
+backend/app/data/audit_exports/*.zip
+backend/app/data/audit_exports/*.tmp
+backend/app/data/audit_exports/*.part.zip
+backend/app/data/object_storage/**/*
+backend/data/object_storage/**/*
+!**/.gitkeep
