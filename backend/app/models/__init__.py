@@ -277,3 +277,43 @@ class DischargeRule(Base):
     priority = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    remark = Column(Text)
+
+
+class AuditExportStatus(str, enum.Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class AuditExportTask(Base):
+    __tablename__ = "audit_export_tasks"
+    __table_args__ = (
+        Index("idx_audit_export_voyage", "voyage_id"),
+        Index("idx_audit_export_status", "status"),
+        Index("idx_audit_export_created", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    export_code = Column(String(50), unique=True, index=True, nullable=False)
+    voyage_id = Column(Integer, ForeignKey("voyages.id"), nullable=False)
+    request_by = Column(String(50))
+    filters = Column(JSON, default=dict)
+    status = Column(String(20), default="pending", nullable=False)
+    progress_percent = Column(Integer, default=0)
+    total_samples = Column(Integer, default=0)
+    total_images = Column(Integer, default=0)
+    total_reports = Column(Integer, default=0)
+    output_file_key = Column(String(255))
+    output_file_size_bytes = Column(Integer)
+    output_file_hash_sha256 = Column(String(64))
+    error_message = Column(Text)
+    retry_count = Column(Integer, default=0)
+    max_retries = Column(Integer, default=3)
+    started_at = Column(DateTime(timezone=True))
+    completed_at = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    voyage = relationship("Voyage")

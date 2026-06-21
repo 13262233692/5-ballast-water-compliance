@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     IMAGE_QUALITY_MIN_SCORE: float = 60.0
     SAMPLE_VALIDITY_HOURS: int = 24
 
+    AUDIT_EXPORT_PATH: str = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "audit_exports")
+    AUDIT_EXPORT_MAX_RETRIES: int = 3
+
     class Config:
         env_file = ".env"
         case_sensitive = True

@@ -10,6 +10,7 @@ from .schemas import (
     PortWhitelistBase, PortWhitelistCreate, PortWhitelistUpdate, PortWhitelist,
     DischargeRuleBase, DischargeRuleCreate, DischargeRuleUpdate, DischargeRule,
     PaginatedResponse,
+    AuditExportCreate, AuditExportBase, AuditExportTask, AuditExportRetry,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "PortWhitelistBase", "PortWhitelistCreate", "PortWhitelistUpdate", "PortWhitelist",
     "DischargeRuleBase", "DischargeRuleCreate", "DischargeRuleUpdate", "DischargeRule",
     "PaginatedResponse",
+    "AuditExportCreate", "AuditExportBase", "AuditExportTask", "AuditExportRetry",
 ]

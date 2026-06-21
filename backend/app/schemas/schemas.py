@@ -378,3 +378,44 @@ class PaginatedResponse(BaseModel):
     page: int
     page_size: int
     items: List[Any]
+
+
+class AuditExportCreate(BaseModel):
+    voyage_id: int
+    discharge_port: Optional[str] = None
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
+    request_by: Optional[str] = None
+    max_retries: Optional[int] = 3
+
+
+class AuditExportBase(BaseModel):
+    export_code: str
+    voyage_id: int
+    request_by: Optional[str] = None
+    filters: Optional[Dict[str, Any]] = None
+    status: str = "pending"
+    progress_percent: int = 0
+    total_samples: int = 0
+    total_images: int = 0
+    total_reports: int = 0
+    output_file_key: Optional[str] = None
+    output_file_size_bytes: Optional[int] = None
+    output_file_hash_sha256: Optional[str] = None
+    error_message: Optional[str] = None
+    retry_count: int = 0
+    max_retries: int = 3
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class AuditExportTask(AuditExportBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuditExportRetry(BaseModel):
+    request_by: Optional[str] = None

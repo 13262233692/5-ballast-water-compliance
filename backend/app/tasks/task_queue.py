@@ -7,8 +7,9 @@ from typing import Dict, Callable, Optional, List
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from app.core.database import SessionLocal
-from app.models import InspectionTask, Sample, InspectionImage
+from app.models import InspectionTask, Sample, InspectionImage, AuditExportTask
 from app.core.config import settings
+from app.services.audit_export_service import AuditExportService
 
 
 _sample_locks = {}
@@ -212,5 +213,28 @@ async def microbe_detection_handler(task_data: dict):
         db.close()
 
 
+async def audit_export_handler(task_data: dict):
+    export_code = task_data.get("task_id") or task_data.get("export_code")
+    task_db_id = task_data.get("task_db_id")
+
+    db = SessionLocal()
+    try:
+        await AuditExportService.handle_export_task(db, export_code, task_db_id)
+    except Exception as e:
+        task = None
+        if task_db_id:
+            task = db.query(AuditExportTask).filter(AuditExportTask.id == task_db_id).first()
+        if not task and export_code:
+            task = db.query(AuditExportTask).filter(AuditExportTask.export_code == export_code).first()
+        if task and task.status != "completed":
+            task.status = "failed"
+            task.error_message = f"{type(e).__name__}: {str(e)}"
+            task.completed_at = datetime.utcnow()
+            db.commit()
+    finally:
+        db.close()
+
+
 task_queue.register_handler("microbe_detection", microbe_detection_handler)
+task_queue.register_handler("audit_export", audit_export_handler)
 

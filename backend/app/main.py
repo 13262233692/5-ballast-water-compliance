@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.api.v1 import base, inspection, discharge, ports_rules, sample_parser
+from app.api.v1 import base, inspection, discharge, ports_rules, sample_parser, audit_export
 from app.tasks.task_queue import task_queue
 
 
@@ -50,3 +50,4 @@ app.include_router(inspection.router, prefix="/api/v1/inspection", tags=["检测
 app.include_router(discharge.router, prefix="/api/v1/discharge", tags=["排放申报"])
 app.include_router(ports_rules.router, prefix="/api/v1/config", tags=["配置管理"])
 app.include_router(sample_parser.router, prefix="/api/v1/sample-message", tags=["采样报文"])
+app.include_router(audit_export.router, prefix="/api/v1/audit", tags=["港口国检查导出"])
