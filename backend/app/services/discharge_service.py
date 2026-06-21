@@ -2,10 +2,41 @@ from typing import List, Optional, Tuple
 from datetime import datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, or_
-from app.models import DischargeReport, DischargeReportItem, Sample, Tank, Voyage, Vessel, PortWhitelist, DischargeRule
+from app.models import (
+    DischargeReport, DischargeReportItem, Sample, Tank, Voyage, Vessel,
+    PortWhitelist, DischargeRule, InspectionTask
+)
 from app import schemas
 from app.services.compliance_engine import ComplianceEngine
 import uuid
+
+
+def _compute_sample_microbe_count(db: Session, sample: Sample) -> int:
+    if sample.microbe_count_estimate is not None:
+        return sample.microbe_count_estimate
+
+    completed_tasks = (
+        db.query(InspectionTask)
+        .filter(
+            InspectionTask.sample_id == sample.id,
+            InspectionTask.status == "completed",
+            InspectionTask.microbe_count.isnot(None),
+        )
+        .all()
+    )
+    if not completed_tasks:
+        return 0
+
+    by_image = {}
+    for t in completed_tasks:
+        key = t.image_id or "sample-level"
+        if key not in by_image or (t.completed_at and t.completed_at > by_image[key].completed_at):
+            by_image[key] = t
+
+    counts = [t.microbe_count for t in by_image.values()]
+    if not counts:
+        return 0
+    return max(counts)
 
 
 class DischargeReportService:
@@ -133,7 +164,7 @@ class DischargeReportService:
         for sample in samples:
             tank = db.query(Tank).filter(Tank.id == sample.tank_id).first()
             discharge_volume = tank.capacity_cubic_meters if tank else 0.0
-            microbe_count = sample.microbe_count_estimate or 0
+            microbe_count = _compute_sample_microbe_count(db, sample)
 
             item_data = {
                 "tank_id": sample.tank_id,

@@ -174,6 +174,7 @@ class InspectionImageBase(BaseModel):
     image_height: Optional[int] = None
     magnification: Optional[str] = None
     capture_device: Optional[str] = None
+    capture_time: Optional[datetime] = None
     uploaded_by: Optional[str] = None
     remark: Optional[str] = None
 

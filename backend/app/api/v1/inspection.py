@@ -1,11 +1,32 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import Optional, List
+from datetime import datetime
 from app.core.database import get_db
 from app import schemas
 from app.services.inspection_service import InspectionService
 
 router = APIRouter()
+
+
+def _parse_capture_time(capture_time_str: Optional[str]) -> Optional[datetime]:
+    if not capture_time_str:
+        return None
+    formats = [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S.%f",
+        "%Y-%m-%dT%H:%M:%SZ",
+        "%Y-%m-%dT%H:%M:%S.%fZ",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M:%S.%f",
+    ]
+    for fmt in formats:
+        try:
+            dt = datetime.strptime(capture_time_str, fmt)
+            return dt
+        except ValueError:
+            continue
+    return None
 
 
 @router.post("/images/upload")
@@ -14,6 +35,7 @@ async def upload_inspection_image(
     file: UploadFile = File(...),
     magnification: Optional[str] = Form(None),
     capture_device: Optional[str] = Form(None),
+    capture_time: Optional[str] = Form(None),
     uploaded_by: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
@@ -24,6 +46,8 @@ async def upload_inspection_image(
     if not content:
         raise HTTPException(status_code=400, detail="File is empty")
 
+    parsed_capture_time = _parse_capture_time(capture_time)
+
     try:
         image, is_new = await InspectionService.upload_image(
             db=db,
@@ -33,7 +57,8 @@ async def upload_inspection_image(
             content_type=file.content_type or "application/octet-stream",
             uploaded_by=uploaded_by,
             magnification=magnification,
-            capture_device=capture_device
+            capture_device=capture_device,
+            capture_time=parsed_capture_time,
         )
         return {
             "image": image,

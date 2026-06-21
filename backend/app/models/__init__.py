@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text, Float, Boolean, ForeignKey, Enum, JSON
+from sqlalchemy import Column, Integer, String, DateTime, Text, Float, Boolean, ForeignKey, Enum, JSON, UniqueConstraint, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -148,6 +148,10 @@ class Sample(Base):
 
 class InspectionImage(Base):
     __tablename__ = "inspection_images"
+    __table_args__ = (
+        UniqueConstraint("sample_id", "file_hash_sha256", "capture_time", name="uq_inspection_image_sample_hash_capture"),
+        Index("idx_inspection_image_sample_hash", "sample_id", "file_hash_sha256"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     image_key = Column(String(255), unique=True, index=True, nullable=False)
@@ -160,6 +164,7 @@ class InspectionImage(Base):
     image_height = Column(Integer)
     magnification = Column(String(50))
     capture_device = Column(String(100))
+    capture_time = Column(DateTime(timezone=True))
     uploaded_by = Column(String(50))
     uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
     remark = Column(Text)

@@ -645,3 +645,235 @@ class TestInspectionTask:
         assert updated_task.reviewed_by == "审核员A"
         assert updated_task.review_comment == "检测结果可信"
         assert updated_task.reviewed_at is not None
+
+
+class TestIdempotencyConcurrent:
+    def test_concurrent_upload_same_image_returns_single_record(self):
+        import asyncio
+        from app.services.inspection_service import InspectionService
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        async def run_test():
+            engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+            TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+            Base.metadata.create_all(bind=engine)
+            db = TestingSessionLocal()
+
+            try:
+                vessel = Vessel(imo_number="TESTIDEMP001", name="幂等测试船")
+                db.add(vessel)
+                db.commit()
+                db.refresh(vessel)
+
+                voyage = Voyage(vessel_id=vessel.id, voyage_number="VIDEMP001")
+                db.add(voyage)
+                db.commit()
+                db.refresh(voyage)
+
+                tank = Tank(vessel_id=vessel.id, tank_code="TIDEMP001", capacity_cubic_meters=1000)
+                db.add(tank)
+                db.commit()
+                db.refresh(tank)
+
+                sample = Sample(
+                    sample_code="SIDEMP001",
+                    vessel_id=vessel.id,
+                    voyage_id=voyage.id,
+                    tank_id=tank.id,
+                    sampling_point="入口",
+                    sampling_time=datetime.utcnow()
+                )
+                db.add(sample)
+                db.commit()
+                db.refresh(sample)
+                sample_id = sample.id
+
+                test_content = b"concurrent idempotent image content test 123456"
+                capture_time = datetime(2025, 6, 15, 10, 30, 0)
+
+                async def _upload_one():
+                    return await InspectionService.upload_image(
+                        db, sample_id, test_content, "conc.jpg", "image/jpeg",
+                        "tester", "400x", "device-1", capture_time
+                    )
+
+                results = await asyncio.gather(
+                    _upload_one(), _upload_one(), _upload_one(), _upload_one(), _upload_one(),
+                    return_exceptions=True
+                )
+
+                ok_results = [r for r in results if not isinstance(r, Exception)]
+                assert len(ok_results) >= 1
+
+                image_ids = {img.id for img, _ in ok_results}
+                assert len(image_ids) == 1, f"并发上传产生了多条图片记录: {image_ids}"
+
+                count = (
+                    db.query(InspectionImage)
+                    .filter(InspectionImage.sample_id == sample_id)
+                    .count()
+                )
+                assert count == 1, f"数据库中存在 {count} 条图片记录，应为 1"
+
+            finally:
+                db.close()
+                Base.metadata.drop_all(bind=engine)
+
+        asyncio.run(run_test())
+
+    def test_concurrent_submit_task_same_image_returns_single_task(self):
+        import asyncio
+        from app.services.inspection_service import InspectionService
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        async def run_test():
+            engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+            TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+            Base.metadata.create_all(bind=engine)
+            db = TestingSessionLocal()
+
+            try:
+                vessel = Vessel(imo_number="TESTTASKIDEMP001", name="任务幂等测试船")
+                db.add(vessel)
+                db.commit()
+                db.refresh(vessel)
+
+                voyage = Voyage(vessel_id=vessel.id, voyage_number="VTASK001")
+                db.add(voyage)
+                db.commit()
+                db.refresh(voyage)
+
+                tank = Tank(vessel_id=vessel.id, tank_code="TTASK001", capacity_cubic_meters=1000)
+                db.add(tank)
+                db.commit()
+                db.refresh(tank)
+
+                sample = Sample(
+                    sample_code="STASK001",
+                    vessel_id=vessel.id,
+                    voyage_id=voyage.id,
+                    tank_id=tank.id,
+                    sampling_point="入口",
+                    sampling_time=datetime.utcnow()
+                )
+                db.add(sample)
+                db.commit()
+                db.refresh(sample)
+
+                image = InspectionImage(
+                    image_key="task-idemp-test-key",
+                    sample_id=sample.id,
+                    file_name="test.jpg",
+                    file_hash_sha256="abcd1234tasktest",
+                    capture_time=datetime.utcnow()
+                )
+                db.add(image)
+                db.commit()
+                db.refresh(image)
+                sample_id = sample.id
+                image_id = image.id
+
+                async def _submit_one():
+                    return await InspectionService.submit_detection_task(
+                        db, sample_id=sample_id, image_id=image_id
+                    )
+
+                results = await asyncio.gather(
+                    _submit_one(), _submit_one(), _submit_one(), _submit_one(),
+                    return_exceptions=True
+                )
+
+                ok_results = [r for r in results if not isinstance(r, Exception)]
+                assert len(ok_results) >= 1
+
+                task_ids = {task.id for task, _ in ok_results}
+                assert len(task_ids) == 1, f"并发提交产生了多个检测任务: {task_ids}"
+
+                count = (
+                    db.query(InspectionTask)
+                    .filter(
+                        InspectionTask.image_id == image_id,
+                        InspectionTask.status.in_(["pending", "processing", "completed"]),
+                    )
+                    .count()
+                )
+                assert count == 1, f"数据库中存在 {count} 条检测任务，应为 1"
+
+            finally:
+                db.close()
+                Base.metadata.drop_all(bind=engine)
+
+        asyncio.run(run_test())
+
+    def test_upload_with_explicit_capture_time_as_idempotency_key(self):
+        import asyncio
+        from app.services.inspection_service import InspectionService
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        async def run_test():
+            engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+            TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+            Base.metadata.create_all(bind=engine)
+            db = TestingSessionLocal()
+
+            try:
+                vessel = Vessel(imo_number="TESTCAP001", name="拍摄时间幂等测试船")
+                db.add(vessel)
+                db.commit()
+                db.refresh(vessel)
+
+                voyage = Voyage(vessel_id=vessel.id, voyage_number="VCAP001")
+                db.add(voyage)
+                db.commit()
+                db.refresh(voyage)
+
+                tank = Tank(vessel_id=vessel.id, tank_code="TCAP001", capacity_cubic_meters=1000)
+                db.add(tank)
+                db.commit()
+                db.refresh(tank)
+
+                sample = Sample(
+                    sample_code="SCAP001",
+                    vessel_id=vessel.id,
+                    voyage_id=voyage.id,
+                    tank_id=tank.id,
+                    sampling_point="入口",
+                    sampling_time=datetime.utcnow()
+                )
+                db.add(sample)
+                db.commit()
+                db.refresh(sample)
+
+                test_content = b"capture time idempotent content"
+
+                t1 = datetime(2025, 6, 15, 10, 0, 0)
+                t2 = datetime(2025, 6, 15, 10, 30, 0)
+
+                img_t1_a, is_new_t1_a = await InspectionService.upload_image(
+                    db, sample.id, test_content, "a.jpg", "image/jpeg", "u1", "400x", "dev1", t1
+                )
+                assert is_new_t1_a is True
+
+                img_t1_b, is_new_t1_b = await InspectionService.upload_image(
+                    db, sample.id, test_content, "b.jpg", "image/jpeg", "u2", "400x", "dev2", t1
+                )
+                assert is_new_t1_b is False
+                assert img_t1_b.id == img_t1_a.id
+
+                img_t2, is_new_t2 = await InspectionService.upload_image(
+                    db, sample.id, test_content, "c.jpg", "image/jpeg", "u1", "400x", "dev1", t2
+                )
+                assert is_new_t2 is True
+                assert img_t2.id != img_t1_a.id
+
+                count = db.query(InspectionImage).filter(InspectionImage.sample_id == sample.id).count()
+                assert count == 2
+
+            finally:
+                db.close()
+                Base.metadata.drop_all(bind=engine)
+
+        asyncio.run(run_test())
