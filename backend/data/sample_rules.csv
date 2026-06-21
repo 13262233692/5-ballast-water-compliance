@@ -1,0 +1,9 @@
+rule_code,rule_name,rule_type,description,max_microbe_per_ml,min_sample_validity_hours,require_ballast_exchange,min_exchange_depth_meters,applicable_regions,is_active,priority
+IMO-D2,IMO D-2标准,international,国际海事组织D-2标准,10,24,true,200,太平洋;大西洋;印度洋;地中海,true,100
+MEPC.310,MEPC.310决议,international,MEPC.310(73)号决议,5,12,true,200,全球,true,90
+USCG,美国海岸警卫队标准,national,美国CG-BWM标准,8,24,true,200,美国;北美,true,80
+EU-BWM,欧盟压载水管理标准,regional,欧盟BWM条例,8,24,true,200,欧盟;欧洲,true,85
+CHINA-GB,中国国家标准,national,GB/T 34921-2017,10,24,true,100,中国,true,95
+CHINA-COASTAL,中国沿海标准,regional,中国沿海更严格标准,5,48,true,100,中国沿海,true,88
+SINGAPORE,新加坡标准,national,新加坡MPA标准,15,24,false,0,新加坡,true,70
+AUSTRALIA,澳大利亚标准,national,澳大利亚AQIS标准,8,24,true,200,澳大利亚,true,75

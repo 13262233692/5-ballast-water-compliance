@@ -1,0 +1,9 @@
+export { default as shipApi } from './ship';
+export { default as voyageApi } from './voyage';
+export { default as ballastTankApi } from './ballastTank';
+export { default as sampleApi } from './sample';
+export { default as inspectionApi } from './inspection';
+export { default as dischargeApi } from './discharge';
+export { default as configApi } from './config';
+export { default as dashboardApi } from './dashboard';
+export { default as request } from './request';
